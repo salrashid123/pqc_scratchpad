@@ -143,9 +143,8 @@ func main() {
 
 		// openssl pkey -provparam ml-kem.output_formats=bare-seed  -in  priv-ml-kem-768.pem -out bare-seed.pem
 
-		if bytes.Equal(prkix.PrivateKey[:2], []byte{80, 40}) {
-			log.Printf("private key not `seed-only`")
-			return
+		if bytes.Equal(prkix.PrivateKey[:2], []byte{0x80, 0x40}) {
+			log.Printf("private key is `seed-only`, removing prefix 8040")
 		}
 
 		dk, err := mlkem.NewDecapsulationKey768(prkix.PrivateKey[2:])
