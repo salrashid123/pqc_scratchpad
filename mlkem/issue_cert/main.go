@@ -294,5 +294,30 @@ func main() {
 	}
 	certOut.Close()
 	log.Printf("wrote issued.pem\n")
+	c, err := x509.ParseCertificate(derBytes)
+	if err != nil {
+		log.Fatalf("Failed parsing cert %v", err)
+	}
+	log.Println(c.PublicKeyAlgorithm)
+
+	mk, ok := c.PublicKey.(*mlkem.EncapsulationKey768)
+	if !ok {
+		log.Fatal("coud not cast to EncapsulationKey768 ")
+	}
+	sk, ct := mk.Encapsulate()
+	log.Println()
+	log.Printf("shared secret %s\n", base64.StdEncoding.EncodeToString(sk))
+	log.Printf("ciphertext %s\n", base64.StdEncoding.EncodeToString(ct))
+
+	dk, err := mlkem.NewDecapsulationKey768(prkix.PrivateKey)
+	if err != nil {
+		panic(err)
+	}
+
+	sharedKey, err := dk.Decapsulate(ct)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Printf("recovered kemShared %s \n", base64.StdEncoding.EncodeToString(sharedKey))
 
 }

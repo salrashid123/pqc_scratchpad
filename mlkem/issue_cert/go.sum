@@ -1,2 +1,4 @@
+github.com/salrashid123/kms-hpke v0.0.40 h1:Dv32WvEF2fS5N9rS7eQ9kJL26hMEH9CoICBbC2iENjM=
+github.com/salrashid123/kms-hpke v0.0.40/go.mod h1:XpsZjXDM6gHAk79tVlWLMMCjUYl/FBtoKrhjl3JnKiU=
 golang.org/x/crypto v0.46.0 h1:cKRW/pmt1pKAfetfu+RCEvjvZkA9RimPbh7bhFjGVBU=
 golang.org/x/crypto v0.46.0/go.mod h1:Evb/oLKmMraqjZ2iQTwDwvCtJkczlDuTmdJXoZVzqU0=

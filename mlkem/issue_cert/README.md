@@ -31,16 +31,13 @@ cd goroot/
 git fetch https://go.googlesource.com/go refs/changes/06/776706/5 && git checkout -b change-776706 FETCH_HEAD
 
 cd src/
+git apply ../../x509.diff
 ./make.bash
 
 cd ../../
 
 export GOROOT=`pwd`/goroot
 export PATH=$GOROOT/bin:$PATH:
-
-
-$ goroot/bin/go version go1.25.1-mod linux/amd64
-
 
 $ goroot/bin/go run main.go 
 SharedSecret: kemShared (XnZWhWFhESwSfFfdlpLFMvQr5TuH6f0UfW6G7RMQtdU=) 
@@ -100,8 +97,6 @@ you can verify it using openssl which support pqs like this docker file.
 Notice the certificate's `Public Key Algorithm: ML-KEM-768` and that when we extract the publicKey, its the same as what the MLKEM Public we embeeded in the go program.
 
 ```bash
-docker run -v /dev/urandom:/dev/urandom  -ti salrashid123/openssl-pqs:3.5.0-dev
-
 openssl x509 -noout -text -in issued.pem 
 
 
