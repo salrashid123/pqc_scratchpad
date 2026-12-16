@@ -38,20 +38,21 @@ Install `wolfTPM` with mldsa/mlkem support
 note, you'll need wolfTPM from HEAD:  see [https://github.com/wolfSSL/wolfTPM/issues/529](https://github.com/wolfSSL/wolfTPM/issues/529)
 
 ```bash
+mkdir -p $ROOT_DIR
 export ROOT_DIR=$HOME/workspace
-mkdir $ROOT_DIR
+cd $ROOT_DIR
 
-git clone https://github.com/wolfSSL/wolfssl.git
+git clone --branch v5.9.4-stable  --single-branch --depth 1 https://github.com/wolfSSL/wolfssl.git
 cd wolfssl
 ./autogen.sh
-./configure   --enable-wolftpm --enable-mldsa --enable-mlkem  --enable-harden --enable-keygen --prefix=$ROOT_DIR/wolfssl
+./configure   --enable-wolftpm --enable-mldsa --enable-mlkem  --enable-harden --enable-keygen --enable-all-quantum-crypto --prefix=$ROOT_DIR/wolfssl
 make
 make install
 
-git clone https://github.com/wolfSSL/wolfTPM.git
+git clone --branch v4.2.0 --single-branch --depth 1 https://github.com/wolfSSL/wolfTPM.git
 cd wolfTPM
 ./autogen.sh
-./configure  --enable-fwtpm --enable-swtpm --enable-pqc --with-wolfcrypt=$ROOT_DIR/wolfssl --prefix=$ROOT_DIR/wolftpm
+./configure  --enable-fwtpm --enable-swtpm  --enable-v185 --with-wolfcrypt=$ROOT_DIR/wolfssl --prefix=$ROOT_DIR/wolftpm
 make
 make install
 
@@ -65,11 +66,11 @@ Test connectivity to wolftpm
 # export TPM2TOOLS_TCTI="mssim:host=localhost,port=2321"
 export TPM2TOOLS_TCTI="swtpm:port=2321"
 
+## you *must run*  tpm2_startup -c
 tpm2_startup -c
 tpm2_getrandom --hex 8
 tpm2_flushcontext -t && tpm2_flushcontext -s && tpm2_flushcontext -l
 ```
-
 ---
 
 ### MLKEM

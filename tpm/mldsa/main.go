@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"crypto/sha3"
 	"crypto/x509/pkix"
 	"encoding/asn1"
@@ -251,10 +252,17 @@ func main() {
 	//fmt.Println(rspSign)
 
 	// At this point we need to sign using SignSequenceStart + SequenceUpdate + SignSequenceComplete
-	objAuth := &tpm2.TPM2BAuth{
-		Buffer: []byte(""),
+	pss := make([]byte, 32)
+	_, err = rand.Read(pss)
+	if err != nil {
+		log.Fatalf("tpmjwt: failed to generate random for hash %v", err)
 	}
-	sessionSign, sessionCloserSign, err := tpm2.HMACSession(rwr, tpm2.TPMAlgSHA256, 16, tpm2.Auth(objAuth.Buffer))
+	// At this point we need to sign using SignSequenceStart + SequenceUpdate + SignSequenceComplete
+	objAuth := tpm2.TPM2BAuth{
+		Buffer: pss,
+	}
+
+	sessionSign, sessionCloserSign, err := tpm2.HMACSession(rwr, tpm2.TPMAlgSHA256, 16, tpm2.Auth(nil))
 	if err != nil {
 		log.Fatalf("can't load object %q: %v", *tpmPath, err)
 	}
@@ -267,7 +275,7 @@ func main() {
 			Name:   mldsaKey.Name,
 			Auth:   sessionSign,
 		},
-		Auth: *objAuth,
+		Auth: objAuth,
 		Context: tpm2.TPM2BSignatureContext{
 			Buffer: []byte(""),
 		},
@@ -340,7 +348,7 @@ func main() {
 
 	data = []byte(*dataToSign)
 
-	sessVerify, sessionCloserVerify, err := tpm2.HMACSession(rwr, tpm2.TPMAlgSHA256, 16, tpm2.Auth(objAuth.Buffer))
+	sessVerify, sessionCloserVerify, err := tpm2.HMACSession(rwr, tpm2.TPMAlgSHA256, 16, tpm2.Auth(nil))
 	if err != nil {
 		log.Fatalf("can't load object %q: %v", *tpmPath, err)
 	}
@@ -353,7 +361,7 @@ func main() {
 			Name:   mldsaKey.Name,
 			Auth:   sessVerify,
 		},
-		Auth: *objAuth,
+		Auth: objAuth,
 		Hint: tpm2.TPM2BData{},
 		Context: tpm2.TPM2BSignatureContext{
 			Buffer: []byte(""),
