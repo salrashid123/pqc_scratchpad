@@ -1,6 +1,9 @@
 // """
-// the following sample will encapsulate using XWING using a local PEM key file
-// and decapsulate using the gcp kms api
+// the following sample will do hpke encryption/decryption over some data where the KEM is XWING and is stored on GCP KMS
+//  the sample below does not use crypto/hpke to do all this since that only deals with local keys
+// for KMS the adaptger for crypto/hpke for KMS can be found here https://github.com/salrashid123/kms-hpke
+//  however, XWING isn't supported https://github.com/golang/go/issues/78591
+//   so this sample overrides crypto/hpke alltogether to do the full end to end
 
 // assume key_version_name = "projects/core-eso/locations/global/keyRings/kem_kr/cryptoKeys/kem_key_3/cryptoKeyVersions/1"
 // is xwing key on gcp kms
