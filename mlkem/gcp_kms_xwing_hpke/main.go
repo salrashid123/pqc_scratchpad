@@ -278,6 +278,7 @@ func main() {
 
 		sealed = ct
 	}
+
 	fmt.Printf("HPKE Encrypted: %s", hex.EncodeToString(sealed))
 
 	fmt.Printf("  sealed length: %d bytes (enc=%d + ct=%d)\n", len(sealed), xwingEncSize, len(sealed)-xwingEncSize)
@@ -400,11 +401,6 @@ const (
 	xwingEncSize    = mlkem.CiphertextSize768 + 32
 )
 
-type xwingKEM struct{}
-
-func (xwingKEM) ID() uint16   { return kemIDMLKEM768X25519 }
-func (xwingKEM) EncSize() int { return xwingEncSize }
-
 func xwingCombiner(ssPQ, ssX, ctX, pkX []byte) []byte {
 	h := sha3.New256()
 	h.Write(ssPQ)
@@ -413,37 +409,6 @@ func xwingCombiner(ssPQ, ssX, ctX, pkX []byte) []byte {
 	h.Write(pkX)
 	h.Write([]byte(xwingLabel))
 	return h.Sum(nil)
-}
-
-func (xwingKEM) Encap(pkRBytes []byte) (sharedSecret, enc []byte, err error) {
-	if len(pkRBytes) != xwingPubKeySize {
-		return nil, nil, fmt.Errorf("xwing: invalid public key length %d, want %d", len(pkRBytes), xwingPubKeySize)
-	}
-	ekPQ, err := mlkem.NewEncapsulationKey768(pkRBytes[:mlkem.EncapsulationKeySize768])
-	if err != nil {
-		return nil, nil, err
-	}
-	pkXBytes := pkRBytes[mlkem.EncapsulationKeySize768:]
-	pkX, err := ecdh.X25519().NewPublicKey(pkXBytes)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	ssPQ, ctPQ := ekPQ.Encapsulate()
-
-	skE, err := ecdh.X25519().GenerateKey(rand.Reader)
-	if err != nil {
-		return nil, nil, err
-	}
-	ssX, err := skE.ECDH(pkX)
-	if err != nil {
-		return nil, nil, err
-	}
-	ctX := skE.PublicKey().Bytes()
-
-	sharedSecret = xwingCombiner(ssPQ, ssX, ctX, pkXBytes)
-	enc = slices.Concat(ctPQ, ctX)
-	return sharedSecret, enc, nil
 }
 
 type xwingPrivKey struct {
@@ -461,8 +426,6 @@ func GetKMSXWingKey(kmsURI string, kmsClient *kms.KeyManagementClient) (*xwingPr
 	}, nil
 	// return newXWingPrivateKey(seed)
 }
-
-func (k *xwingPrivKey) KEM() KEM { return xwingKEM{} }
 
 func (k *xwingPrivKey) PublicBytes() []byte {
 	return k.encapsulator.Bytes()
@@ -482,8 +445,6 @@ func (k *xwingPrivKey) Decap(enc []byte) ([]byte, error) {
 		return nil, err
 	}
 	return resp.SharedSecret, nil
-
-	// return xwingCombiner(ssPQ, ssX, ctX, k.skX.PublicKey().Bytes()), nil
 }
 
 // -----------------------------------------------------------------------------
