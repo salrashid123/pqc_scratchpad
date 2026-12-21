@@ -21,6 +21,7 @@ This repo is just a collection of `PQC` tools and sample code.
   - [Using standard go library](#mlkem-standard-go)
   - [Using circl library](#mlkem-circl-library)
   - [Using GCP KMS](#mlkem-gcpkms)  
+  - [Using GCP KMS with XWING](#mlkem-gcpkms-xwing)    
   - [JSON Web Encryption (JWE)](#mlkem-json-web-encryption)
   - [Source random from Trusted Platform Module](#mlkem-tpm)
   - [Parse openssl PEM keys](#mlkem-parse-pem-keys)
@@ -517,6 +518,11 @@ If you wanted to issue issue a cryptographic message formatted as the RFC9629, s
 ### MLKEM CMS
 
 If you wanted to see a draft CMS format specific to MLKEM, see the `mlkem/draft-ietf-lams-cms-kyber-13` folder
+
+
+### MLKEM GCP-KMS
+
+see the `mlkem/gcp_ksm_xwing` folder
 
 ### MLKEM Python
 
