@@ -21,15 +21,6 @@ References:
 
 ---
 
-First get go-tpm and apply the patch 
-
-```bash
-git clone https://github.com/google/go-tpm
-cd go-tpm
-git checkout 9f0977c7f65a2d778e895ebeb35440b2a707eaf
-git apply ../pqctpm.diff
-```
-
 
 ### Setup
 
@@ -38,21 +29,26 @@ Install `wolfTPM` with mldsa/mlkem support
 note, you'll need wolfTPM from HEAD:  see [https://github.com/wolfSSL/wolfTPM/issues/529](https://github.com/wolfSSL/wolfTPM/issues/529)
 
 ```bash
+git clone https://github.com/google/go-tpm
+cd go-tpm
+git checkout 9f0977c7f65a2d778e895ebeb35440b2a707eaf
+git apply ../pqctpm.diff
+
 mkdir -p $ROOT_DIR
 export ROOT_DIR=$HOME/workspace
 cd $ROOT_DIR
 
-git clone --branch v5.9.4-stable  --single-branch --depth 1 https://github.com/wolfSSL/wolfssl.git
+git clone --branch v5.9.6-stable  --single-branch --depth 1 https://github.com/wolfSSL/wolfssl.git
 cd wolfssl
 ./autogen.sh
-./configure   --enable-wolftpm --enable-mldsa --enable-mlkem  --enable-harden --enable-keygen --enable-all-quantum-crypto --prefix=$ROOT_DIR/wolfssl
+./configure   --enable-wolftpm --enable-mldsa --enable-mlkem   --enable-curve25519 --enable-shake256 --enable-sha3 --enable-ed25519 --enable-sha384 --enable-harden --enable-keygen --enable-all-quantum-crypto --prefix=$ROOT_DIR/wolfssl
 make
 make install
 
 git clone --branch v4.2.0 --single-branch --depth 1 https://github.com/wolfSSL/wolfTPM.git
 cd wolfTPM
 ./autogen.sh
-./configure  --enable-fwtpm --enable-swtpm  --enable-v185 --with-wolfcrypt=$ROOT_DIR/wolfssl --prefix=$ROOT_DIR/wolftpm
+./configure  --enable-fwtpm --enable-swtpm  --enable-v185   --with-wolfcrypt=$ROOT_DIR/wolfssl --prefix=$ROOT_DIR/wolftpm
 make
 make install
 
@@ -229,4 +225,41 @@ $ go run getcap/main.go
 2026/06/24 11:27:47 TPM_MLDSA_65_ENABLED true
 2026/06/24 11:27:47 TPM_MLDSA_87_ENABLED true
 2026/06/24 11:27:47 TPM_MLDSA_ALLOW_EXTERNAL_MU false
+```
+
+
+### ECDH (tpm2.ECDHZGen P256)
+
+Key exchange with ECC P256 with `tpm2.ECDHZGen`
+
+```bash
+$ go run eccp256/main.go 
+2026/12/28 16:36:50 ======= Init  ========
+2026/12/28 16:36:50 ======= createPrimary ========
+Secrets match: true
+Shared Secret (X): 93fe4eba3f5a1b2da699b54d9ffc125cbbd6f165050fcbdf717d846f6e15630f
+```
+
+
+### DHKEM (Emcasulate-Decapsulate P256)
+
+See section [44.4 ECC Key Encapsulation Mechanism](https://cdn.trustedcomputinggroup.org/production/Trusted_Platform_Module_2_0_Library_Part_1_Architecture_Version_185_pub_2a3392dc49.pdf)
+
+```bash
+$ go run ecckem/main.go 
+2026/12/28 16:43:05 ======= Init  ========
+2026/12/28 16:43:05 ======= createPrimary ========
+
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWJvVtBMr+u+aZbOGG8fq7R6TZk+P
+H8tovHEZdTKicbZo86g6eVzE5mrZIp12KjSwcf3QtjJEYuaaG9SuTqTiIg==
+-----END PUBLIC KEY-----
+
+Encapsulate with the TPM's ecdh public key
+CipherText BMariZXsjmD/aHyVSgPLeqDv/w5fxGwEKhQr6DBo7jxbRJyDPDTENQduxqxHQSPu201+V92cjBCQ79sD+Equg/E=
+SharedSecret 3lDy8CUcMh2DXIo/xNgrPMBGEc7+Qc+uX7hF1ItNY5E=
+
+Decapsulate
+Decapsulate with TPM 3lDy8CUcMh2DXIo/xNgrPMBGEc7+Qc+uX7hF1ItNY5E=
+
 ```

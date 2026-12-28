@@ -1,8 +1,16 @@
 diff --git a/tpm2/constants.go b/tpm2/constants.go
-index 70edae2..397eaa9 100644
+index 70edae2..c973e5c 100644
 --- a/tpm2/constants.go
 +++ b/tpm2/constants.go
-@@ -75,6 +75,27 @@ const (
+@@ -43,6 +43,7 @@ const (
+ 	TPMAlgECMQV        TPMAlgID = 0x001D
+ 	TPMAlgKDF1SP80056A TPMAlgID = 0x0020
+ 	TPMAlgKDF2         TPMAlgID = 0x0021
++	TPMAlgHKDF         TPMAlgID = 0x001F //TPM_ALG_HKDF 0x001F https://cdn.trustedcomputinggroup.org/production/Trusted_Platform_Module_2_0_Library_Part_2_Structures_Version_185_pub_c0a962a931.pdf
+ 	TPMAlgKDF1SP800108 TPMAlgID = 0x0022
+ 	TPMAlgECC          TPMAlgID = 0x0023
+ 	TPMAlgSymCipher    TPMAlgID = 0x0025
+@@ -75,6 +76,27 @@ const (
  	TPMAlgKMACXOF256   TPMAlgID = 0x0082
  	TPMAlgKMAC128      TPMAlgID = 0x0090
  	TPMAlgKMAC256      TPMAlgID = 0x0091
@@ -30,7 +38,7 @@ index 70edae2..397eaa9 100644
  )
  
  // TPMECCCurve represents a TPM_ECC_Curve.
-@@ -222,6 +243,16 @@ const (
+@@ -222,6 +244,16 @@ const (
  	TPMCCPolicyACSendSelect         TPMCC = 0x00000196
  	TPMCCCertifyX509                TPMCC = 0x00000197
  	TPMCCACTSetTimeout              TPMCC = 0x00000198
@@ -47,17 +55,17 @@ index 70edae2..397eaa9 100644
  )
  
  // TPMRC represents a TPM_RC.
-@@ -588,6 +619,8 @@ const (
+@@ -588,6 +620,8 @@ const (
  	TPMPTAuditCounter0 TPMPT = 0x00000213
  	// the low-order 32 bits of the command audit counter
  	TPMPTAuditCounter1 TPMPT = 0x00000214
-+
++	// a TPMA_ML_PARAMETER_SET indicating the supported parameters sets for ML-KEM and ML-DSA
 +	TPMPTMLParameterSet TPMPT = 0x00000131 //  PT_FIXED + 49
  )
  
  // TPMPTPCR represents a TPM_PT_PCR.
 diff --git a/tpm2/structures.go b/tpm2/structures.go
-index 17a6dd9..c92457f 100644
+index 17a6dd9..ad49c4e 100644
 --- a/tpm2/structures.go
 +++ b/tpm2/structures.go
 @@ -1921,6 +1921,11 @@ func (u *TPMUSigScheme) create(hint int64) (reflect.Value, error) {
@@ -85,7 +93,50 @@ index 17a6dd9..c92457f 100644
  	}
  	return reflect.ValueOf(nil), fmt.Errorf("no union member for tag %v", hint)
  }
-@@ -2417,6 +2428,9 @@ type TPM2BPrivateKeyRSA TPM2BData
+@@ -2037,6 +2048,8 @@ type TPMSKDFSchemeECDH TPMSSchemeHash
+ // See definition in Part 2: Structures, section 11.2.3.1.
+ type TPMSKDFSchemeKDF1SP80056A TPMSSchemeHash
+ 
++type TPMSKDFSchemeHKDF TPMSSchemeHash
++
+ // TPMSKDFSchemeKDF2 represents a TPMS_KDF_SCHEME_KDF2.
+ // See definition in Part 2: Structures, section 11.2.3.1.
+ type TPMSKDFSchemeKDF2 TPMSSchemeHash
+@@ -2056,7 +2069,7 @@ type TPMUKDFScheme struct {
+ type KDFSchemeContents interface {
+ 	Marshallable
+ 	*TPMSKDFSchemeMGF1 | *TPMSKDFSchemeECDH | *TPMSKDFSchemeKDF1SP80056A |
+-		*TPMSKDFSchemeKDF2 | *TPMSKDFSchemeKDF1SP800108
++		*TPMSKDFSchemeKDF2 | *TPMSKDFSchemeKDF1SP800108 | *TPMSKDFSchemeHKDF
+ }
+ 
+ // create implements the unmarshallableWithHint interface.
+@@ -2087,6 +2100,11 @@ func (u *TPMUKDFScheme) create(hint int64) (reflect.Value, error) {
+ 		u.contents = &contents
+ 		u.selector = TPMAlgID(hint)
+ 		return reflect.ValueOf(&contents), nil
++	case TPMAlgHKDF:
++		var contents TPMSKDFSchemeHKDF
++		u.contents = &contents
++		u.selector = TPMAlgID(hint)
++		return reflect.ValueOf(&contents), nil
+ 	}
+ 	return reflect.ValueOf(nil), fmt.Errorf("no union member for tag %v", hint)
+ }
+@@ -2128,6 +2146,12 @@ func (u TPMUKDFScheme) get(hint int64) (reflect.Value, error) {
+ 			contents = *u.contents.(*TPMSKDFSchemeKDF1SP800108)
+ 		}
+ 		return reflect.ValueOf(&contents), nil
++	case TPMAlgHKDF:
++		var contents TPMSKDFSchemeHKDF
++		if u.contents != nil {
++			contents = *u.contents.(*TPMSKDFSchemeHKDF)
++		}
++		return reflect.ValueOf(&contents), nil
+ 	}
+ 	return reflect.ValueOf(nil), fmt.Errorf("no union member for tag %v", hint)
+ }
+@@ -2417,6 +2441,9 @@ type TPM2BPrivateKeyRSA TPM2BData
  // See definition in Part 2: Structures, section 11.2.5.1.
  type TPM2BECCParameter TPM2BData
  
@@ -95,7 +146,7 @@ index 17a6dd9..c92457f 100644
  // TPMSECCPoint represents a TPMS_ECC_POINT.
  // See definition in Part 2: Structures, section 11.2.5.2.
  type TPMSECCPoint struct {
-@@ -2476,10 +2490,15 @@ type TPMUSignature struct {
+@@ -2476,10 +2503,15 @@ type TPMUSignature struct {
  	contents Marshallable
  }
  
@@ -112,7 +163,7 @@ index 17a6dd9..c92457f 100644
  }
  
  // create implements the unmarshallableWithHint interface.
-@@ -2500,6 +2519,12 @@ func (u *TPMUSignature) create(hint int64) (reflect.Value, error) {
+@@ -2500,6 +2532,12 @@ func (u *TPMUSignature) create(hint int64) (reflect.Value, error) {
  		u.contents = &contents
  		u.selector = TPMAlgID(hint)
  		return reflect.ValueOf(&contents), nil
@@ -125,7 +176,7 @@ index 17a6dd9..c92457f 100644
  	}
  	return reflect.ValueOf(nil), fmt.Errorf("no union member for tag %v", hint)
  }
-@@ -2528,6 +2553,12 @@ func (u TPMUSignature) get(hint int64) (reflect.Value, error) {
+@@ -2528,6 +2566,12 @@ func (u TPMUSignature) get(hint int64) (reflect.Value, error) {
  			contents = *u.contents.(*TPMSSignatureECC)
  		}
  		return reflect.ValueOf(&contents), nil
@@ -138,7 +189,7 @@ index 17a6dd9..c92457f 100644
  	}
  	return reflect.ValueOf(nil), fmt.Errorf("no union member for tag %v", hint)
  }
-@@ -2580,6 +2611,13 @@ func (u *TPMUSignature) ECDAA() (*TPMSSignatureECC, error) {
+@@ -2580,6 +2624,13 @@ func (u *TPMUSignature) ECDAA() (*TPMSSignatureECC, error) {
  	return nil, fmt.Errorf("did not contain ecdaa (selector value was %v)", u.selector)
  }
  
@@ -152,7 +203,7 @@ index 17a6dd9..c92457f 100644
  // TPMTSignature represents a TPMT_SIGNATURE.
  // See definition in Part 2: Structures, section 11.3.4.
  type TPMTSignature struct {
-@@ -2608,7 +2646,7 @@ type TPMUPublicID struct {
+@@ -2608,7 +2659,7 @@ type TPMUPublicID struct {
  // PublicIDContents is a type constraint representing the possible contents of TPMUPublicID.
  type PublicIDContents interface {
  	Marshallable
@@ -161,7 +212,7 @@ index 17a6dd9..c92457f 100644
  }
  
  // create implements the unmarshallableWithHint interface.
-@@ -2634,6 +2672,16 @@ func (u *TPMUPublicID) create(hint int64) (reflect.Value, error) {
+@@ -2634,6 +2685,16 @@ func (u *TPMUPublicID) create(hint int64) (reflect.Value, error) {
  		u.contents = &contents
  		u.selector = TPMAlgID(hint)
  		return reflect.ValueOf(&contents), nil
@@ -178,7 +229,7 @@ index 17a6dd9..c92457f 100644
  	}
  	return reflect.ValueOf(nil), fmt.Errorf("no union member for tag %v", hint)
  }
-@@ -2668,6 +2716,18 @@ func (u TPMUPublicID) get(hint int64) (reflect.Value, error) {
+@@ -2668,6 +2729,18 @@ func (u TPMUPublicID) get(hint int64) (reflect.Value, error) {
  			contents = *u.contents.(*TPMSECCPoint)
  		}
  		return reflect.ValueOf(&contents), nil
@@ -197,7 +248,7 @@ index 17a6dd9..c92457f 100644
  	}
  	return reflect.ValueOf(nil), fmt.Errorf("no union member for tag %v", hint)
  }
-@@ -2712,6 +2772,23 @@ func (u *TPMUPublicID) ECC() (*TPMSECCPoint, error) {
+@@ -2712,6 +2785,23 @@ func (u *TPMUPublicID) ECC() (*TPMSECCPoint, error) {
  	return nil, fmt.Errorf("did not contain ecc (selector value was %v)", u.selector)
  }
  
@@ -221,7 +272,7 @@ index 17a6dd9..c92457f 100644
  // TPMSKeyedHashParms represents a TPMS_KEYEDHASH_PARMS.
  // See definition in Part 2: Structures, section 12.2.3.3.
  type TPMSKeyedHashParms struct {
-@@ -2747,6 +2824,21 @@ type TPMSRSAParms struct {
+@@ -2747,6 +2837,21 @@ type TPMSRSAParms struct {
  	// A prime number greater than 2.
  	Exponent uint32
  }
@@ -243,7 +294,7 @@ index 17a6dd9..c92457f 100644
  
  // TPMSECCParms represents a TPMS_ECC_PARMS.
  // See definition in Part 2: Structures, section 12.2.3.6.
-@@ -2780,7 +2872,7 @@ type TPMUPublicParms struct {
+@@ -2780,7 +2885,7 @@ type TPMUPublicParms struct {
  type PublicParmsContents interface {
  	Marshallable
  	*TPMSKeyedHashParms | *TPMSSymCipherParms | *TPMSRSAParms |
@@ -252,7 +303,7 @@ index 17a6dd9..c92457f 100644
  }
  
  // create implements the unmarshallableWithHint interface.
-@@ -2806,6 +2898,16 @@ func (u *TPMUPublicParms) create(hint int64) (reflect.Value, error) {
+@@ -2806,6 +2911,16 @@ func (u *TPMUPublicParms) create(hint int64) (reflect.Value, error) {
  		u.contents = &contents
  		u.selector = TPMAlgID(hint)
  		return reflect.ValueOf(&contents), nil
@@ -269,7 +320,7 @@ index 17a6dd9..c92457f 100644
  	}
  	return reflect.ValueOf(nil), fmt.Errorf("no union member for tag %v", hint)
  }
-@@ -2840,6 +2942,18 @@ func (u TPMUPublicParms) get(hint int64) (reflect.Value, error) {
+@@ -2840,6 +2955,18 @@ func (u TPMUPublicParms) get(hint int64) (reflect.Value, error) {
  			contents = *u.contents.(*TPMSECCParms)
  		}
  		return reflect.ValueOf(&contents), nil
@@ -288,7 +339,7 @@ index 17a6dd9..c92457f 100644
  	}
  	return reflect.ValueOf(nil), fmt.Errorf("no union member for tag %v", hint)
  }
-@@ -2884,6 +2998,20 @@ func (u *TPMUPublicParms) ECCDetail() (*TPMSECCParms, error) {
+@@ -2884,6 +3011,20 @@ func (u *TPMUPublicParms) ECCDetail() (*TPMSECCParms, error) {
  	return nil, fmt.Errorf("did not contain eccDetail (selector value was %v)", u.selector)
  }
  
