@@ -16,7 +16,6 @@ This repo is just a collection of `PQC` tools and sample code.
   - [Google Cloud KMS PQC signature verification](#google-cloud-kms-pqc-signature-verification) 
   - [AWS KMS PQC signature verification](#aws-kms-pqc-signature-verification)
   - [HashiCorp Vault Enterprise](#hashicorp-vault-enterprise)   
-  - [MLDSA x509 Certificate](#mldsa-x509-certificate)
 * [MLKEM](#mlkem)
   - [Using standard go library](#mlkem-standard-go)
   - [Using circl library](#mlkem-circl-library)
@@ -25,10 +24,7 @@ This repo is just a collection of `PQC` tools and sample code.
   - [JSON Web Encryption (JWE)](#mlkem-json-web-encryption)
   - [Source random from Trusted Platform Module](#mlkem-tpm)
   - [Parse openssl PEM keys](#mlkem-parse-pem-keys)
-  - [Issue x509 MLKEM Certificate](#mlkem-x509)
-  - [MLKEM with Cryptographic Message Syntax (CMS)](#mlkem-cms-rfc9629)
   - [MLKEM Python](#mlkem-python)
-  - [MLKEM CMS](#mlkem-cms)
 * [SLH-DSA](#slh-dsa)
 * [Trusted Platform Module PQC](#trusted-platform-module-pqc)
 * [Openssl key formats](#openssl-key-formats)
@@ -510,15 +506,6 @@ Certificate:
                 ek:
                     87:91:68:f5:ca:c5:e1:f9:88:b7:c6:9b
 ```
-
-### MLKEM cms rfc9629
-
-If you wanted to issue issue a cryptographic message formatted as the RFC9629, see the `mlkem/rfc9629` foldder
-
-### MLKEM CMS
-
-If you wanted to see a draft CMS format specific to MLKEM, see the `mlkem/draft-ietf-lams-cms-kyber-13` folder
-
 
 ### MLKEM GCP-KMS
 
