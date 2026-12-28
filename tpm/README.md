@@ -241,7 +241,7 @@ Shared Secret (X): 93fe4eba3f5a1b2da699b54d9ffc125cbbd6f165050fcbdf717d846f6e156
 ```
 
 
-### DHKEM (Emcasulate-Decapsulate P256)
+### DHKEM (Encapsulate Decapsulate P256)
 
 See section [44.4 ECC Key Encapsulation Mechanism](https://cdn.trustedcomputinggroup.org/production/Trusted_Platform_Module_2_0_Library_Part_1_Architecture_Version_185_pub_2a3392dc49.pdf)
 
