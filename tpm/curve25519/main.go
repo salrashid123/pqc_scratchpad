@@ -89,13 +89,6 @@ func main() {
 				},
 			},
 		),
-		Unique: tpm2.NewTPMUPublicID(
-			tpm2.TPMAlgECC,
-			&tpm2.TPMSECCPoint{
-				X: tpm2.TPM2BECCParameter{Buffer: nil},
-				Y: tpm2.TPM2BECCParameter{Buffer: nil},
-			},
-		),
 	}
 
 	kemResponse, err := tpm2.Create{
