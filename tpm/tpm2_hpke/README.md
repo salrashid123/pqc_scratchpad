@@ -1,13 +1,12 @@
 
 ### HPKE with TPM based ecc and mlkem keys
 
-Start wolftpm and apply the patch as described in
+Start wolftpm with PQC support and apply the patch for go-tpm as described in
+
+*  [Using TPM based MLKEM and MLDSA](https://github.com/salrashid123/pqc_scratchpad/blob/main/tpm/README.md)
 
 
-* [Using TPM based MLKEM and MLDSA](https://github.com/salrashid123/pqc_scratchpad/blob/main/tpm/README.md)
-
-
-These samples requires  `go 1.28+` because that supports mlkes
+These samples requires  `go 1.28+` because that supports easier parsing of ml keys.  For now, i'm using `go1.28rc1`
 
 ```bash
 go 1.28
@@ -15,119 +14,595 @@ go 1.28
 toolchain go1.28rc1
 ```
 
- set the replace path to wherever you installed `go-tpm` with the patch (for example, if you installed it into `pqc_scratchpad/tpm/go-tpm`, then from within `pqc_scratchpad/tpm/tpm2_hpke` the paths would be
-
-* `tpm2_hpke/go.mod`  => `replace github.com/google/go-tpm => ../go-tpm`
-* `tpm2_hpke/example/go.mod` => `replace github.com/google/go-tpm => ../../go-tpm`
-
-
+first startup swtpm
 
 ```bash
 export TPM2TOOLS_TCTI="swtpm:port=2321"
 tpm2_startup -c
 ```
 
-### DHKEM P256
+### DHKEM
 
 ```bash
-### encrypt
-$ go run ecc_p256_keygen/main.go 
------BEGIN PUBLIC KEY-----
-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYdmR5MrQnzjgqlshPwQGg0608+/5
-cjphyiNovxxcu3R83dcaSAhSieP9aqNQtq1d8J2riQSSNA3dUj4N8NAqFA==
------END PUBLIC KEY-----
+export TPM2TOOLS_TCTI="swtpm:port=2321"
+tpm2_startup -c
 
+go run keygen/main.go -keytype p256 --pubkey=certs/public.pem --privkey=certs/private.pem
+go run decrypt/main.go -keytype p256 --pubkey=certs/public.pem --privkey=certs/private.pem
 
-$ cat certs/key.pem 
------BEGIN TSS2 PRIVATE KEY-----
-MIIBKQYGZ4EFCgEDoAMBAf8CBEAAAAEEXABaACMACwACAHIAAAAQABkACwADAB8A
-CwAgYdmR5MrQnzjgqlshPwQGg0608+/5cjphyiNovxxcu3QAIHzd1xpICFKJ4/1q
-o1C2rV3wnauJBJI0Dd1SPg3w0CoUBIG1ALMAILT1DKDC9GEDN2hLoclPUz2VVLb7
-N8u1HcmmPcm/KBphqh5XtgZukW8WBs3Hlwl2rgB/6DvjdEug9SRO8O/YmMpbQKmB
-Z3pUxhe9B6jhTmfY1PUVeyrDQF/6Sz46Ay2bNo1uDDS1O4gWmV5UcmInJ7XcBG6g
-4xHmqyGJBfxfuHieImvL1eBORoIAj6W2q3UtG9uMxZuuV4gklZ6Hy3CPaTmOEWDp
-EprxhEwWMtaUXp+NIg==
------END TSS2 PRIVATE KEY-----
-
-
-### decrypt
-
-$ go run ecc_p256_hpke/main.go 
-ciphertext: 04b669c4cca918fb2a080b83339c3fc237896d6681f932571f03d9fbc8fd99ab706f34f82a646f3a7c2f8c7095210ecf52348a2f6368114b1b3ec402e45bea8c972bd6565e7cfc4d3803df58581277c2a5c8ed0f2bba8a52198f0828015d42
-plaintext: secret payload
-PlainText as recipient: secret payload
+go run keygen/main.go -keytype p521 --pubkey=certs/public.pem --privkey=certs/private.pem
+go run decrypt/main.go -keytype p521 --pubkey=certs/public.pem --privkey=certs/private.pem
 ```
 
 ### MLKEM
 
 ```bash
-$ go run mlkem_768_keygen/main.go 
-KEM Type: 2
+go run keygen/main.go -keytype ml768 --pubkey=certs/public.pem --privkey=certs/private.pem
+go run decrypt/main.go -keytype ml768 --pubkey=certs/public.pem --privkey=certs/private.pem
+
+go run keygen/main.go -keytype ml1024 --pubkey=certs/public.pem --privkey=certs/private.pem
+go run decrypt/main.go -keytype ml1024 --pubkey=certs/public.pem --privkey=certs/private.pem
+```
+
+### Hybrid KEM
+
+the sample in this repo only does `MLKEM-768+P256`
+
+```bash
+$ go run hybrid_keygen/main.go
 -----BEGIN PUBLIC KEY-----
-MIIEsjALBglghkgBZQMEBAIDggShALN3pFHyDBp6dlIWE6EkKRtstD63djuAOesF
-XQLXVFrVcifXlxSrMYzpElPqHxvjxsLamwd7ENEDp7UbRzIxnainnJ7GVZSwUAhF
-I+JyRw/4qMR6lvQMpiscqh0HkhGHuCd8s8HybkpykleWApfGh6qsuvwIb/7MdFwh
-TYFHeygndcu4KMRKUU6LY6UBSE6ZAmUBqcziuraEs9vzgcRrCzZIaP4pSTthwSwM
-dVV5hzcExLUGmtS1jr9bsUCGIvIpm6dTCcN0we3xvDtCoQNcI1VImqhiwCC4hqlM
-XymIqL/nI75TJ1V3Z5GkxyqCWI/2x3y8HZHramyoT2sVa5XQNfhXyjloOwFBW/LE
-fpvAYkYmjlyJfxkytraHl8CbDmMFCftCtqLVmNmMizlLJAe2bqVIASw4KsA1eHPq
-MU+DCfVwBstSoj4rp6cwMz/5FPvKNZZjCaWrfCRlahaizi/qd1i0t1fIPingUGAH
-iI27ozvhAKoJftsQpfQwz7k7TEDVtzEEXmpylgW0DmMHaLcVvFuAijd6WbeTWk9s
-mszik3gwONmhA2dwRe7beNh0SSW8dCx2uBlILLIae6rBAstwm5yXBGHEvmXQr8H4
-fc/6d6JWuNzCC+kZSwTrhkngTRjqygxmLv9ZlxdRLH4EQtmDBNK0f3GMOjBJK4lr
-KtlbmWujHhLGLXtDNHQGikvnz/Urr1HExHTctG/LeGHhRR/2wM6YvFgsnLPqsTUM
-fjk7DnirHC4bTh6kHM1iJbUmnCH7J57bTH9rU7JsRmm7pe/pkxPSFP1VIgb4Dcw2
-d4VWFeaFv6bEZrhXEg/5fMW2Hr2axi3mRQP5wetMApiKDB2iHHaUW6wqoHJoMgsK
-L/xcftnTNK8qBAjrnd5ouBJUMtigGe7YM68Se4sA0A/kPbjAWNE0A8zxC58GcemX
-E2SFqPXxVx3hvPGbV3BgsTJrKOw6DBlHGoUWX3M0VdiSjKJoGz+SioOJxGUrVS0L
-dbq7sgALlSUnLqqhgBqyc5nBJaFbp+yMcmlmpeciKtkTPxyGnJuwvLsGGZXgEkF8
-Sg2bVZumQ67jlYXUw+IBAO9UT4ujN1zjG/wsyAMQnVVqN5NaKtwYgOclQp4BU+Vk
-zF7yTCq0WrjDilvbhQ9WzNRlnIFTDcUJqtF4JgqGu9+zxfQHEBAMqyGlV3Qch2f4
-m+/JI4ObJVRoYW0bqRl8F5B8JsyXx+hMeSsRcgw7STQxyGZoE+uKl/yoB3wxc3CE
-Z/QsSIsJxGQRXC2SVkKafjEYQxNVhVETe1iGT4YBH7z1BouQSVQ2cOUyTL6hzr7H
-IEpYQx1SRl1cv5ODYHXiKIIIfdkzjdn8YwtjYklWGnCRdaq3dl9QZpxip5AZeuGT
-SDGByL3Mi6qhkSZBt0lzBbEJEQTrf5KhyakTwnQlFA+0PC73WYi8z9CanpEIFelk
-l8Lma5RCroV7f4RowxmkM75IWZsBQMKrjSGZldelfaHRJSHMAWSbz1NJqb70QZtW
-OKXXv0xIs17XXPeSzMrVKJiQKALRPylyAMvYfCBrhM2cgRh4npiUuxAgoEqOZ2wB
-r9RgQ4D3
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdUu+EvfHMDzIxRfPR/XynZoa0so1
+3K1rUDmBeDNS60+wpr9qGARSq6T+zGTf2xS99ym4qmbCNnYbBeO8iG0bsQ==
 -----END PUBLIC KEY-----
 
-$ cat certs/key.pem 
------BEGIN TSS2 PRIVATE KEY-----
-MIIFRwYGZ4EFCgEDoAMBAf8CBEAAAAEEggSyBLAAoAALAAIAcgAAABAAAgSgs3ek
-UfIMGnp2UhYToSQpG2y0Prd2O4A56wVdAtdUWtVyJ9eXFKsxjOkSU+ofG+PGwtqb
-B3sQ0QOntRtHMjGdqKecnsZVlLBQCEUj4nJHD/ioxHqW9AymKxyqHQeSEYe4J3yz
-wfJuSnKSV5YCl8aHqqy6/Ahv/sx0XCFNgUd7KCd1y7goxEpRTotjpQFITpkCZQGp
-zOK6toSz2/OBxGsLNkho/ilJO2HBLAx1VXmHNwTEtQaa1LWOv1uxQIYi8imbp1MJ
-w3TB7fG8O0KhA1wjVUiaqGLAILiGqUxfKYiov+cjvlMnVXdnkaTHKoJYj/bHfLwd
-ketqbKhPaxVrldA1+FfKOWg7AUFb8sR+m8BiRiaOXIl/GTK2toeXwJsOYwUJ+0K2
-otWY2YyLOUskB7ZupUgBLDgqwDV4c+oxT4MJ9XAGy1KiPiunpzAzP/kU+8o1lmMJ
-pat8JGVqFqLOL+p3WLS3V8g+KeBQYAeIjbujO+EAqgl+2xCl9DDPuTtMQNW3MQRe
-anKWBbQOYwdotxW8W4CKN3pZt5NaT2yazOKTeDA42aEDZ3BF7tt42HRJJbx0LHa4
-GUgsshp7qsECy3CbnJcEYcS+ZdCvwfh9z/p3ola43MIL6RlLBOuGSeBNGOrKDGYu
-/1mXF1EsfgRC2YME0rR/cYw6MEkriWsq2VuZa6MeEsYte0M0dAaKS+fP9SuvUcTE
-dNy0b8t4YeFFH/bAzpi8WCycs+qxNQx+OTsOeKscLhtOHqQczWIltSacIfsnnttM
-f2tTsmxGabul7+mTE9IU/VUiBvgNzDZ3hVYV5oW/psRmuFcSD/l8xbYevZrGLeZF
-A/nB60wCmIoMHaIcdpRbrCqgcmgyCwov/Fx+2dM0ryoECOud3mi4ElQy2KAZ7tgz
-rxJ7iwDQD+Q9uMBY0TQDzPELnwZx6ZcTZIWo9fFXHeG88ZtXcGCxMmso7DoMGUca
-hRZfczRV2JKMomgbP5KKg4nEZStVLQt1uruyAAuVJScuqqGAGrJzmcEloVun7Ixy
-aWal5yIq2RM/HIacm7C8uwYZleASQXxKDZtVm6ZDruOVhdTD4gEA71RPi6M3XOMb
-/CzIAxCdVWo3k1oq3BiA5yVCngFT5WTMXvJMKrRauMOKW9uFD1bM1GWcgVMNxQmq
-0XgmCoa737PF9AcQEAyrIaVXdByHZ/ib78kjg5slVGhhbRupGXwXkHwmzJfH6Ex5
-KxFyDDtJNDHIZmgT64qX/KgHfDFzcIRn9CxIiwnEZBFcLZJWQpp+MRhDE1WFURN7
-WIZPhgEfvPUGi5BJVDZw5TJMvqHOvscgSlhDHVJGXVy/k4NgdeIoggh92TON2fxj
-C2NiSVYacJF1qrd2X1BmnGKnkBl64ZNIMYHIvcyLqqGRJkG3SXMFsQkRBOt/kqHJ
-qRPCdCUUD7Q8LvdZiLzP0JqekQgV6WSXwuZrlEKuhXt/hGjDGaQzvkhZmwFAwquN
-IZmV16V9odElIcwBZJvPU0mpvvRBm1Y4pde/TEizXtdc95LMytUomJAoAtE/KXIA
-y9h8IGuEzZyBGHiemJS7ECCgSo5nbAGv1GBDgPcEfAB6ACDM9C08xdeaj+k08TB8
-jE7BhcmrPk6jI4M587aX6133BAXdC913KpU15AXPyOPqn+QARgh4XaC0cUpLIvG3
-u2R4Zf0cxk/5NqvrwOPAZ1iawyV7ywotLolRFcs6b17XVxFvgzlJdiELJ6MHyNJJ
-PSfGpyW9PcHUY00=
------END TSS2 PRIVATE KEY-----
+KEM Type: 2
+-----BEGIN PUBLIC KEY-----
+MIIEsjALBglghkgBZQMEBAIDggShAGUcHxV4C+gRblRbbgd1iYvAZGkbfnWkpBWm
+PWtiJXoUVfYXUIxoCfCgtaWHh3WynQIkTwr3ScV8CO4Yd6ZYScLMorLGpc7lyqfV
+NObpxsBQa/RDeaFbVFwzQ+JqaWqyBEDsaSqsqEWJImo2M3qFrNYQSabYuCZpDtvw
+OelqHJcckh4FNFxoNTeYqkCUz4McqvhKRqezO74ZafKYM5LjLdBZeutKuJk8k2QQ
+THk7U3v2vocyA5+pD0mlMw0qCh5oce3JpzSxi4yWROSXN+1LbFzbMX8LdkJsBhiw
+dUAoocc0df8sahQ3GWT6fu8DLzXcumhijXNEY07BCXfWNC+Ym1ynNaOjbZMUPAsC
+YNMKU+xoh/KbIOoKi+OzupJYY1p4ZsZHx/Nkpf96wN3LBLtMycO1fjDFe9cZGNHm
+ONYoMLAhe3UYRH5oXvaoENVowOghCtOwCs8YexpUvhcod9ByuTJgxi3QuQUXIhuq
+fkHGBOyypmdWcND1V+eoGqDzRbLIbZkxYIyqU2l3bcSXI2gcO5nYh/ElQqUqV0bb
+WPTpu97YEFORmPfxvkAySIHzClPQruPreez1xSbljrUsYeyiWZXJqmnLfgg3O68H
+JmIzSHTpFyJhBd5SEi4MhU5lEbEMbhKDdew3rAJqKgU1ilJAcNsqXzs3KCvQk/Ka
+LUkpXAc0E2NJy1M5RfgkKGVbzvaDSOybVvS5fn+la1hMWS6UQpMHjZ/EEutmXwUG
+RH8oYV8KNNbWrUJcERAyyJhZyNYxnClogNo1N3r7ZEVJH5Cyl+O1W6IKojzBs6X8
+ysMMmuN4YcOje/kRWanBr8yRmEYmHNsVlPyBUkAxKqexVNdKONWGKwx1Ak21h/QA
+P+jVwe+CPZ0nyuSBNon5fIBaV/T2TF+1cshxuHYQT/MxgE4BYvRZlb5LbRIjYdXr
+fIGyScujeM5LpEPJfPIZnXtqSPiKyo43JIE8wZU5XsF7OtQUwwgjlQJ7zxz6Zj8X
+dr3UCIJXmqTSew+SffYAjwXETAdlnEL5t4IaiIghCl3nILzLlTa5dVF6Wbu5E47W
+M83wMwBZvpzAuZOiDm3rIpvzrgsGC81zvULLwzbhtlUHVqAalrGsw9BCQeZFJjIR
+NN0IWZrAY83qBT+TgnOaTocGaa4stKSRMYjjziuBips4BSrhVj8RX45FgJ2piWk4
+HP47AMLqpPa7AY95Mw+CQTLyP6dJMRUIFkusjOFLUgLZDiZTzKk7FB07CTDohYEm
+YkqDMfizVjrkUrMUKAHYIkTWdhkwCGNbxXpmFHxWJ3dAl+thBjJRXz4LdzqDqIg8
+c/tRtel3OPhnRqj2yk2HBaR1BBDLGoiQEw2GjVMpJts7OjRhv+tQDQaAZLoqJ1Hi
+St1ZFWPSQq7XrZh8j8kcEAkoeTHqBk6oSNEAdbeWdup8EAzKczsKv4yTf8SGSCUV
+w05QxI2wD4o5nmFSmYE7pfS7iPAcp1GCca3Dz2jbO9AsnRNpNwnxuC7AIEOIZwaM
+RYocm550Xzf4kULmPNHULpmHNQu1fQ/4ggw6bSYDcziJFUPtSYwBQCmC45s+3IxO
+3BDMlnUz
+-----END PUBLIC KEY-----
 
-$ go run mlkem_768_hpke/main.go 
-ciphertext: 570e7dcabe878ed56ba1a03136f65060dc771cb90fb29bbea09e482a884e20e4ab691ca5ce1a95ef56e11842e03792ecd9dd0bf56e5d343adc8f37328059a509095f1ed386ca9536fe706a79e13b522078ab6f8bd6ec7f21c0e2b455fb1677049cbe92d0e07aac7661dfb3f7f2b80c45eb612a5efc68921d14043a42c8442ad9067dac6188d3229be494b69c41f590cadf673ffbc2b27609dbb0ecb87b1e860bfd0b2b4c7d36f3d7ff13f30283231ce2af380a5737ffd9eb62ed73da0faca7adbe989dabcb1623705a1ba5fbf47fb1fc9a7da3aa3a505ec781f9e06569a6370b78fcda93ae21dd996fa0ccec80495f5d1313272758087cd7795c9b52c5157b9a3a8e5f3a96ae8297d611c4c5690f5a8ccb9375f38ab522d4b1ae93fcc49667feba5e25bc148d8ff5807e4f058486aa3af8558f76e16be5ab3e0a4ef01ffb47c871031b2fe2dd1aa751c0e39d7d4d5f0eba1fd590b9c36fd28759fc85815ff6d0bf24f7e658e6784a489996aec9ebfeb2850f1a76036529eacf89cff490cd0ddd19c7984ca767d86e71bc1078cab0028204afa0cf289b1edf4fb3c1a604b61024f107308a080e1fbb306b2a312d697680d473e8c787a17627de9aed7d04bb609209d8810a660e729907cf9f01b039041ddd173d0f870a4d0abeab298498b7a017d7137e34140e25a56db4880a39cc2ee62c36e353101a62ba1e01a3b3eb2145f961528c890255bb547f5f0997703d40e7ae00f7e9ae38334560c44f5c8794194176e82ee032694dda3f515b7033650697738a83cc94ea4bc727d2751b0dfe1c6288a1aebe7a98a4d0a524a952ba30d50d30518dc93b4f636d3a76772c29106872b83bcc2306acd060c6c455b3e08a2d00fcc0fc2360bee8fe3bf5efb997a18d2cfe099cca669cb56793d73d907e647cce32275d41f67d2cb5280624772014f63669e9c05eb683efd1f01bcfe9dc4dc9aee4d79bcecc689a9958661e4758ea5e583bbdad39e9e2f75fdb3bd59edc0a047395904514bf2f2e3a973271e14467af020f736380734232f39d9d5036404b0c8e6227870ecf9555e5ad01d7b3ec47d842e37b7575b9dfa8539c9e89e1affc6e869158a4b78895a0c137291ec9516e4bb3ad37376c8047ca8c69d1fae4c78c390450672ecd7b8fa88e41f3383761b2723be02b44071816636c938649754881bf726d0715b39ff3678217fcfcd5f82bf3d31f4e584c32c2e8b01ce28adb6123bd54f13dac88da0ff5fc6ecdcf5a9ddc78942a43b2a37775b2b31392a2e61201eca5c9410b836bc6879bc4110dadcf816a228fb62a3af10f6dd9b02f102d936d839f073dcf75984196341d9aa050096f39ded9c5390b3b274c65447b2fa731f2a4790105edd2d40c58a069eb23f4d71964f3c8c91e5c7104349d6238f3cb88126439261e87d30f10a25c8c81b0e3f1120e0c695e2893552cacaf20873ddb7c4564c1f3a07ce795e760e23e224833462e3ca642da02b91778e7846ecbad5ecc50d5127bb5141d1e686c2eb328ff60391635cccdcb5dfbf52774c59c8403de445f730c986100b19941dc13e26038bd777b
+
+$ go run hybrid_decrypt/main.go 
+ciphertext: 826656d7cb5b85840cb6078dc778c3f11f8ce1c2bf3605db81a45529d26a9b26de692845e6f29517d6db88b83bbfdeb567f50432c0f099216444e7df41fc409498ef8c7b6f046fc0af795d2fab2bc3171cdcd828c9815138854fe0818c612d51ff66608af57424e66a2a50d3c17870db96e2944803f76dc62145a4417d3e9ad08f083e67d05021c7e3c4f7be0839b12b63a3d613910c560d8c02f0ef6b40029c64fa747601f258dbab17cc1280c981263281e3fc04d0b68a43d022662c7b27b839a0486589d1cc53e1afa15cf388bb5c36204b8c8fbf30a4b9e0c6b83e00ba93702e4ca2baf4b86396aa48c48e29aab5b8528fbd2c67ea1c5766996d7e0e0972bb7bfe7147de358f540edd1b4fadbd98c1ff739f630e76841f83f4c149960494d685403570d7eb0bbee270309d84339f798c937ac5c9924fa07fa4f0d5a44206e8b0429ceef364b7f943f054263621030a61b84946b8323b3a46ddcd066732c859223255479af0cd91d71ddc6bfffc2e773f96646eb9426a97e5caabbf8adb8792716360b3932547defd73bd6cfae7cac9abb905778b225ffe24763af88118dcb3ac47f6e43d30011855dbbf0c22dbea2348b82d245b4bd7824ce8e0ee582b39c85da8c2910bdd56f4c0eac4b083e9345a2bd8100c76266ea22d3fee0aa4724ddb7c9f72fc97509dfed9578aa5160e19333946ba625e730f1a6051f2bab0715edbca3a3bc9a97db011cb16dc72a8b754eb49dfdbc4f882b7776a3ad760e1f2a2da4751207ab0ba65431379cd093f51f966984a517389ed69c01fc2c188203db34cf374f4ed691d4bd3b1462cd7debfd7d56946714187ecc06ff6d0770345d278ef5cdae22db1fe91f4ff446720f1fb535602d327abb5974b75c2b7cf5b11a5a06fdd9d40cd8e1782c08cbec28f191469faba75805d08a871df1f8f464e9cc1a54a0ed5b06b26902d8352208170f50cd10663675fab3704b8fdb45134732ecd16e7eca3cee2ad1aebd94e77549e378853797dabad015d411988d5f87eee81a34219c89d56381e04e21b341029000eea5ef57c846e086dd9b16028cbb736f0896d850df94a4e0eeabe5d9038c4e1581cb55d1db48766d8cd19b0d8bf71ef6e87267c226ae449c9e89a3c19dc9bfff23e7d95057db318b855ee8c5508bfe5eca505edd21c2c0ecf1244c654c8956a4bd6e4ca4fe98dffd23310b5753bcf90d02514952641cc96895f998f0d2f9fea336f9aab5ab62ec84f33e0ffc9b95fe87c447d2fada5e528cabdd0a0ba4558f95e21b0514069ba837e4c737e3919cc531e095651394dc1c280c216a0bf5faf2514eb168844d168072fa9c37ecb96563d218d8e7e3ec6fde15cdf76fe19ee67ef0cd5b1df158b94ee884a9c3c89debc5da956e9bcb202b37bf2785a85695e8b94ba4075fe880736ca2024cfe34eb37f1dc7dcd6efa0ddc5205ba109de984046705ac677fd8c2fd52a44290addb7cd4b40ff8117cd5dafec02e6c895f918c05eb63119be13970f8cb828cc56dceab759a65febe20471bf5251b630d4884a85778f3396c31a2b505dab59f1d708774c5437c85a9fc2428e4fdfb110fc0a04e39437445122cfc254029e73790ebd2cc2926a70c2de4a5035119b38f1ee6b1aacb870a97bde2a9c8935ceb7caa6ee799f61bad6a8
 plaintext: secret payload
 PlainText as recipient: secret payload
 
+```
+
+
+```golang
+package tpmhpke
+
+import (
+	"crypto/ecdh"
+	"crypto/hpke"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/sha3"
+	"crypto/sha512"
+	"hash"
+	"log"
+
+	"crypto/mlkem"
+	"fmt"
+
+	keyfile "github.com/foxboron/go-tpm-keyfiles"
+	"github.com/google/go-tpm/tpm2"
+	"github.com/google/go-tpm/tpm2/transport"
+
+	// kmshpke "github.com/salrashid123/kms-hpke"
+	"golang.org/x/crypto/curve25519"
+)
+
+// X-Wing label: \./^\ (0x5c2e2f5e5c) + 0x00
+// var xwingLabel = []byte{0x5c, 0x2e, 0x2f, 0x5e, 0x5c, 0x00}
+// X-Wing specification constants (draft-connolly-cfrg-xwing-kem)
+const (
+	xwingLabel = `\./` + `/^\` // 6-byte X-Wing sigil: 0x5c2e2f2f5e5c
+
+)
+
+// function which directly opens a ciphertext
+func Open(rwr transport.TPM, kemKey *keyfile.TPMKey, kem hpke.KEM, kdf hpke.KDF, aead hpke.AEAD, info, ciphertext []byte) ([]byte, error) {
+
+	var encSize int
+	switch kem.ID() {
+	case hpke.DHKEM(ecdh.P256()).ID():
+		cp, err := dhkemParamsForCurve(ecdh.P256())
+		if err != nil {
+			return nil, err
+		}
+		if cp.kemID != kem.ID() {
+			return nil, fmt.Errorf("KEMID mismatch, got %d, expected %d", cp.kemID, kem.ID())
+		}
+		encSize = int(cp.nEnc)
+	case hpke.DHKEM(ecdh.P384()).ID():
+		cp, err := dhkemParamsForCurve(ecdh.P384())
+		if err != nil {
+			return nil, err
+		}
+		if cp.kemID != kem.ID() {
+			return nil, fmt.Errorf("KEMID mismatch, got %d, expected %d", cp.kemID, kem.ID())
+		}
+		encSize = int(cp.nEnc)
+	case hpke.DHKEM(ecdh.P521()).ID():
+		cp, err := dhkemParamsForCurve(ecdh.P521())
+		if err != nil {
+			return nil, err
+		}
+		if cp.kemID != kem.ID() {
+			return nil, fmt.Errorf("KEMID mismatch, got %d, expected %d", cp.kemID, kem.ID())
+		}
+		encSize = int(cp.nEnc)
+	case hpke.MLKEM768().ID():
+		encSize = mlkem.CiphertextSize768
+	case hpke.MLKEM1024().ID():
+		encSize = mlkem.CiphertextSize1024
+	default:
+		return nil, fmt.Errorf("Unsupported KEM %d", kem.ID())
+	}
+
+	if len(ciphertext) < encSize {
+		return nil, fmt.Errorf("ciphertext too short, expected %d", encSize)
+	}
+
+	enc, ctPart := ciphertext[:encSize], ciphertext[encSize:]
+
+	// 3. Recreate the primary parent key (using the standard H2 template)
+	primaryKey, err := tpm2.CreatePrimary{
+		PrimaryHandle: tpm2.AuthHandle{
+			Handle: tpm2.TPMHandle(kemKey.Parent),
+			Auth:   tpm2.PasswordAuth(nil),
+		},
+		InPublic: tpm2.New2B(keyfile.ECCSRK_H2_Template),
+	}.Execute(rwr)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		flush := tpm2.FlushContext{FlushHandle: primaryKey.ObjectHandle}
+		_, _ = flush.Execute(rwr)
+	}()
+
+	ecdhKey, err := tpm2.Load{
+		ParentHandle: tpm2.AuthHandle{
+			Handle: primaryKey.ObjectHandle,
+			Name:   tpm2.TPM2BName(primaryKey.Name),
+			Auth:   tpm2.PasswordAuth(nil),
+		},
+		InPublic:  kemKey.Pubkey,
+		InPrivate: kemKey.Privkey,
+	}.Execute(rwr)
+	if err != nil {
+		log.Fatalf("Failed to load key into TPM: %v", err)
+	}
+	defer func() {
+		flush := tpm2.FlushContext{FlushHandle: ecdhKey.ObjectHandle}
+		_, _ = flush.Execute(rwr)
+	}()
+
+	dcapRespdirect, err := tpm2.Decapsulate{
+		KeyHandle: tpm2.NamedHandle{
+			Handle: ecdhKey.ObjectHandle,
+			Name:   ecdhKey.Name,
+		},
+		CipherText: tpm2.TPM2BKEMCipherText{
+			Buffer: enc,
+		},
+	}.Execute(rwr)
+	if err != nil {
+		return nil, err
+	}
+
+	ctxFromSS, err := KeyScheduleBase(kem, kdf, aead, dcapRespdirect.SharedSecret.Buffer, info)
+	if err != nil {
+		return nil, err
+	}
+
+	openedFromSS, err := ctxFromSS.Open(nil, ctPart)
+	if err != nil {
+		return nil, err
+	}
+	return openedFromSS, nil
+}
+
+// function which directly opens a ciphertext with a recipient context and AAD
+func NewRecipient(enc []byte, rwr transport.TPM, kemKey *keyfile.TPMKey, kem hpke.KEM, kdf hpke.KDF, aead hpke.AEAD, info []byte) (*KeyContext, error) {
+	var encSize int
+	switch kem.ID() {
+	case hpke.DHKEM(ecdh.P256()).ID():
+		cp, err := dhkemParamsForCurve(ecdh.P256())
+		if err != nil {
+			return nil, err
+		}
+		if cp.kemID != kem.ID() {
+			return nil, fmt.Errorf("KEMID mismatch, got %d, expected %d", cp.kemID, kem.ID())
+		}
+		encSize = int(cp.nEnc)
+	case hpke.DHKEM(ecdh.P384()).ID():
+		cp, err := dhkemParamsForCurve(ecdh.P384())
+		if err != nil {
+			return nil, err
+		}
+		if cp.kemID != kem.ID() {
+			return nil, fmt.Errorf("KEMID mismatch, got %d, expected %d", cp.kemID, kem.ID())
+		}
+		encSize = int(cp.nEnc)
+	case hpke.DHKEM(ecdh.P521()).ID():
+		cp, err := dhkemParamsForCurve(ecdh.P521())
+		if err != nil {
+			return nil, err
+		}
+		if cp.kemID != kem.ID() {
+			return nil, fmt.Errorf("KEMID mismatch, got %d, expected %d", cp.kemID, kem.ID())
+		}
+		encSize = int(cp.nEnc)
+	case hpke.MLKEM768().ID():
+		encSize = mlkem.CiphertextSize768
+	case hpke.MLKEM1024().ID():
+		encSize = mlkem.CiphertextSize1024
+	default:
+		return nil, fmt.Errorf("Unsupported KEM %d", kem.ID())
+	}
+
+	if len(enc) != encSize {
+		return nil, fmt.Errorf("enc too short, expected %d, got %d", encSize, len(enc))
+	}
+
+	primaryKey, err := tpm2.CreatePrimary{
+		PrimaryHandle: tpm2.AuthHandle{
+			Handle: tpm2.TPMHandle(kemKey.Parent),
+			Auth:   tpm2.PasswordAuth(nil),
+		},
+		InPublic: tpm2.New2B(keyfile.ECCSRK_H2_Template),
+	}.Execute(rwr)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		flush := tpm2.FlushContext{FlushHandle: primaryKey.ObjectHandle}
+		_, _ = flush.Execute(rwr)
+	}()
+
+	ecdhKey, err := tpm2.Load{
+		ParentHandle: tpm2.AuthHandle{
+			Handle: primaryKey.ObjectHandle,
+			Name:   tpm2.TPM2BName(primaryKey.Name),
+			Auth:   tpm2.PasswordAuth(nil),
+		},
+		InPublic:  kemKey.Pubkey,
+		InPrivate: kemKey.Privkey,
+	}.Execute(rwr)
+	if err != nil {
+		log.Fatalf("Failed to load key into TPM: %v", err)
+	}
+	defer func() {
+		flush := tpm2.FlushContext{FlushHandle: ecdhKey.ObjectHandle}
+		_, _ = flush.Execute(rwr)
+	}()
+
+	dcapRespdirect, err := tpm2.Decapsulate{
+		KeyHandle: tpm2.NamedHandle{
+			Handle: ecdhKey.ObjectHandle,
+			Name:   ecdhKey.Name,
+		},
+		CipherText: tpm2.TPM2BKEMCipherText{
+			Buffer: enc,
+		},
+	}.Execute(rwr)
+	if err != nil {
+		return nil, err
+	}
+
+	return KeyScheduleBase(kem, kdf, aead, dcapRespdirect.SharedSecret.Buffer, info)
+}
+
+const (
+	mlkem768CiphertextSize = 1088
+	p256PointSize          = 65                                     // Uncompressed SEC1 point (0x04 || X || Y)
+	hybridEncSize          = mlkem768CiphertextSize + p256PointSize // 1153 bytes
+	hybridLabel            = "MLKEM768-P256"
+)
+
+// function which directly opens a ciphertext
+func OpenHybrid(rwr transport.TPM, mlKEMKey *keyfile.TPMKey, ecKEMKey *keyfile.TPMKey, kem hpke.KEM, kdf hpke.KDF, aead hpke.AEAD, info, ciphertext []byte) ([]byte, error) {
+
+	var encSize int
+
+	switch kem.ID() {
+	case hpke.MLKEM768P256().ID():
+		encSize = hybridEncSize //mlkem.CiphertextSize768 + ecdh.
+	default:
+		return nil, fmt.Errorf("Unsupported KEM %d", kem.ID())
+	}
+
+	if len(ciphertext) < encSize {
+		return nil, fmt.Errorf("ciphertext too short, expected %d", encSize)
+	}
+
+	ctM := ciphertext[:mlkem.CiphertextSize768]
+	ctX := ciphertext[mlkem.CiphertextSize768 : mlkem.CiphertextSize768+p256PointSize]
+	aeadPayload := ciphertext[mlkem.CiphertextSize768+p256PointSize:]
+
+	primaryKey, err := tpm2.CreatePrimary{
+		PrimaryHandle: tpm2.AuthHandle{
+			Handle: tpm2.TPMHandle(mlKEMKey.Parent),
+			Auth:   tpm2.PasswordAuth(nil),
+		},
+		InPublic: tpm2.New2B(keyfile.ECCSRK_H2_Template),
+	}.Execute(rwr)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		flush := tpm2.FlushContext{FlushHandle: primaryKey.ObjectHandle}
+		_, _ = flush.Execute(rwr)
+	}()
+
+	mlkemKey, err := tpm2.Load{
+		ParentHandle: tpm2.AuthHandle{
+			Handle: primaryKey.ObjectHandle,
+			Name:   tpm2.TPM2BName(primaryKey.Name),
+			Auth:   tpm2.PasswordAuth(nil),
+		},
+		InPublic:  mlKEMKey.Pubkey,
+		InPrivate: mlKEMKey.Privkey,
+	}.Execute(rwr)
+	if err != nil {
+		log.Fatalf("Failed to load key into TPM: %v", err)
+	}
+	defer func() {
+		flush := tpm2.FlushContext{FlushHandle: mlkemKey.ObjectHandle}
+		_, _ = flush.Execute(rwr)
+	}()
+	dcapRespdirect, err := tpm2.Decapsulate{
+		KeyHandle: tpm2.NamedHandle{
+			Handle: mlkemKey.ObjectHandle,
+			Name:   mlkemKey.Name,
+		},
+		CipherText: tpm2.TPM2BKEMCipherText{
+			Buffer: ctM,
+		},
+	}.Execute(rwr)
+	if err != nil {
+		return nil, err
+	}
+
+	ssM := dcapRespdirect.SharedSecret.Buffer
+	flush := tpm2.FlushContext{FlushHandle: mlkemKey.ObjectHandle}
+	_, _ = flush.Execute(rwr)
+	/// now do the ecdh exchange
+
+	ecdhKey, err := tpm2.Load{
+		ParentHandle: tpm2.AuthHandle{
+			Handle: primaryKey.ObjectHandle,
+			Name:   tpm2.TPM2BName(primaryKey.Name),
+			Auth:   tpm2.PasswordAuth(nil),
+		},
+		InPublic:  ecKEMKey.Pubkey,
+		InPrivate: ecKEMKey.Privkey,
+	}.Execute(rwr)
+	if err != nil {
+		log.Fatalf("Failed to load key into TPM: %v", err)
+	}
+	defer func() {
+		flush := tpm2.FlushContext{FlushHandle: ecdhKey.ObjectHandle}
+		_, _ = flush.Execute(rwr)
+	}()
+
+	rp, err := tpm2.ReadPublic{
+		ObjectHandle: ecdhKey.ObjectHandle,
+	}.Execute(rwr)
+	if err != nil {
+		log.Fatalf("can't create object TPM %v", err)
+	}
+
+	dhPub, err := rp.OutPublic.Contents()
+	if err != nil {
+		log.Fatalf("Failed to read TPM public key: %v", err)
+	}
+
+	ecDetail, err := dhPub.Parameters.ECCDetail()
+	if err != nil {
+		log.Fatalf("failed to get ecc public: %v", err)
+	}
+
+	eccUnique, err := dhPub.Unique.ECC()
+	if err != nil {
+		log.Fatalf("Failed to extract ECC point: %v", err)
+	}
+
+	ecdhPubKey, err := tpm2.ECDHPub(ecDetail, eccUnique)
+	if err != nil {
+		log.Fatalf("tpm2.ECDHPub failed: %v", err)
+	}
+
+	peerPriv, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		log.Fatalf("Peer keygen failed: %v", err)
+	}
+
+	peerPubBytes := peerPriv.PublicKey().Bytes() // Uncompressed: 0x04 || X (32B) || Y (32B)
+
+	// 5. Run ECDH_ZGen on the TPM using the peer's public X and Y coordinates
+	zGenRsp, err := tpm2.ECDHZGen{
+		KeyHandle: tpm2.NamedHandle{
+			Handle: ecdhKey.ObjectHandle,
+			Name:   ecdhKey.Name,
+		},
+		InPoint: tpm2.New2B(tpm2.TPMSECCPoint{
+			X: tpm2.TPM2BECCParameter{Buffer: peerPubBytes[1:33]},
+			Y: tpm2.TPM2BECCParameter{Buffer: peerPubBytes[33:65]},
+		}),
+	}.Execute(rwr)
+	if err != nil {
+		log.Fatalf("ECDHZGen failed: %v", err)
+	}
+
+	outPoint, err := zGenRsp.OutPoint.Contents()
+	if err != nil {
+		log.Fatalf("Failed to read OutPoint: %v", err)
+	}
+	// In NIST SP 800-56A / Go crypto/ecdh, the raw ECDH shared secret is the X coordinate
+	ssX := outPoint.X.Buffer
+
+	///
+	// // 6. Compute the matching secret on the Peer side using the TPM's public key
+	// tpmPub, err := rp.OutPublic.Contents()
+	// if err != nil {
+	// 	log.Fatalf("Failed to read TPM public key: %v", err)
+	// }
+	// tpmECCPoint, err := tpmPub.Unique.ECC()
+	// if err != nil {
+	// 	log.Fatalf("Failed to extract ECC point: %v", err)
+	// }
+
+	// //Reconstruct uncompressed SEC1 point (0x04 || X || Y) for Go's crypto/ecdh
+	// tpmUncompressed := make([]byte, 1+len(tpmECCPoint.X.Buffer)+len(tpmECCPoint.Y.Buffer))
+	// tpmUncompressed[0] = 0x04
+	// copy(tpmUncompressed[1:], tpmECCPoint.X.Buffer)
+	// copy(tpmUncompressed[1+len(tpmECCPoint.X.Buffer):], tpmECCPoint.Y.Buffer)
+
+	// tpmGoPubKey, err := ecdh.P256().NewPublicKey(tpmUncompressed)
+	// if err != nil {
+	// 	log.Fatalf("Failed to parse TPM public key in Go: %v", err)
+	// }
+
+	// peerSharedSecret, err := peerPriv.ECDH(tpmGoPubKey)
+	// if err != nil {
+	// 	log.Fatalf("Peer ECDH failed: %v", err)
+	// }
+	// fmt.Println(peerSharedSecret)
+	///
+
+	// ssX = peerSharedSecret
+
+	// 	h := sha3.New256()
+	// h.Write(ssM)                   // 32-byte ML-KEM-768 shared secret
+	// h.Write(ssX)                   // 32-byte P-256 ECDH shared secret (x-coordinate)
+	// h.Write(ctX)                   // 65-byte uncompressed P-256 ephemeral public key (ciphertext)
+	// h.Write(pkX)                   // 65-byte uncompressed P-256 recipient public key
+	// h.Write([]byte("MLKEM768-P256")) // 13-byte ASCII domain separation label
+	// sharedSecret := h.Sum(nil)     // 32-byte final hybrid shared secret
+
+	pkX := ecdhPubKey.Bytes()
+
+	fmt.Printf("ssM %d\n", len(ssM))
+	fmt.Printf("ssX %d\n", len(ssX))
+	fmt.Printf("ctX %d\n", len(ctX))
+	fmt.Printf("pkX %d\n", len(pkX))
+	fmt.Printf("aeadPayload %d\n", len(aeadPayload))
+
+	h := sha3.New256()
+	h.Write(ssM)
+	h.Write(ssX)
+	h.Write(ctX)
+	h.Write(pkX)
+	h.Write([]byte("MLKEM768-P256"))
+	ss := h.Sum(nil)
+	ctxFromSS, err := KeyScheduleBase(kem, kdf, aead, ss, info)
+	if err != nil {
+		return nil, err
+	}
+
+	openedFromSS, err := ctxFromSS.Open(nil, aeadPayload)
+	if err != nil {
+		return nil, err
+	}
+	return openedFromSS, nil
+}
+
+// // function which directly opens a ciphertext with a recipient context and AAD
+func NewRecipientHybrid(enc []byte, mlKEMKey mlkem.DecapsulationKey768, ecKEMKey ecdh.PrivateKey, kem hpke.KEM, kdf hpke.KDF, aead hpke.AEAD, info []byte) (*KeyContext, error) {
+	var encSize int
+
+	switch kem.ID() {
+	case hpke.MLKEM768X25519().ID():
+		encSize = mlkem.CiphertextSize768 + curve25519.PointSize
+	default:
+		return nil, fmt.Errorf("Unsupported KEM %d", kem.ID())
+	}
+
+	if len(enc) < encSize {
+		return nil, fmt.Errorf("ciphertext too short, expected %d", encSize)
+	}
+
+	ctM := enc[:mlkem.CiphertextSize768]
+	ctX := enc[mlkem.CiphertextSize768 : mlkem.CiphertextSize768+curve25519.PointSize]
+	//aeadPayload := enc[mlkem.CiphertextSize768+curve25519.PointSize:]
+
+	ssM, err := mlKEMKey.Decapsulate(ctM)
+	if err != nil {
+		return nil, err
+	}
+
+	peerPub, err := ecdh.X25519().NewPublicKey(ctX)
+	if err != nil {
+		return nil, err
+	}
+
+	ssX, err := ecKEMKey.ECDH(peerPub)
+	if err != nil {
+		return nil, err
+	}
+
+	pkX := ecKEMKey.PublicKey().Bytes()
+	h := sha3.New256()
+	h.Write(ssM)
+	h.Write(ssX)
+	h.Write(ctX)
+	h.Write(pkX)
+	h.Write([]byte(xwingLabel))
+	ss := h.Sum(nil)
+	return KeyScheduleBase(kem, kdf, aead, ss, info)
+
+}
+
+// // https://www.rfc-editor.org/info/rfc9180/#name-key-encapsulation-mechanism
+type dhkemParams struct {
+	kemID   uint16
+	nSecret uint16
+	nEnc    uint16
+	nPk     uint16
+	nSk     uint16
+	auth    bool
+	hash    func() hash.Hash
+}
+
+func dhkemParamsForCurve(curve ecdh.Curve) (dhkemParams, error) {
+	switch curve {
+	case ecdh.P256():
+		return dhkemParams{kemID: 0x0010, nSecret: 32, nEnc: 65, nPk: 65, nSk: 32, auth: true, hash: sha256.New}, nil
+	case ecdh.P384():
+		return dhkemParams{kemID: 0x0011, nSecret: 48, nEnc: 97, nPk: 97, nSk: 48, auth: true, hash: sha512.New384}, nil
+	case ecdh.P521():
+		return dhkemParams{kemID: 0x0012, nSecret: 64, nEnc: 133, nPk: 133, nSk: 66, auth: true, hash: sha512.New}, nil
+	default:
+		return dhkemParams{}, fmt.Errorf("unsupported ECDH curve: %v", curve)
+	}
+}
 ```

@@ -6,10 +6,11 @@ import (
 )
 
 var (
-	MLKEM512_OID  = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 4, 1}
-	MLKEM768_OID  = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 4, 2}
-	MLKEM1024_OID = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 4, 3}
-	XWING_OID     = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 62253, 25722}
+	MLKEM512_OID         = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 4, 1}
+	MLKEM768_OID         = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 4, 2}
+	MLKEM1024_OID        = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 4, 3}
+	XWING_OID            = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 62253, 25722}
+	MLKEM768ECDHP256_OID = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 59}
 )
 
 const (

@@ -1,10 +1,8 @@
 package main
 
 import (
-	"crypto/ecdh"
-	"crypto/ecdsa"
 	"crypto/hpke"
-	"crypto/x509"
+	"encoding/asn1"
 	"encoding/hex"
 	"encoding/pem"
 	"io"
@@ -23,9 +21,10 @@ import (
 )
 
 var (
-	privkey = flag.String("privkey", "certs/key.pem", "Private Key")
-	pubkey  = flag.String("pubkey", "certs/public.pem", "Public PEM Key")
-	tpmPath = flag.String("tpm-path", "127.0.0.1:2321", "Create: Path to the TPM device (character device or a Unix socket).")
+	dhprivkey = flag.String("dhprivkey", "certs/dh_private.pem", "Private Key")
+	mlprivkey = flag.String("mlprivkey", "certs/ml_private.pem", "Private Key")
+	pubkey    = flag.String("pubkey", "certs/hybrid_public.pem", "Public PEM Key")
+	tpmPath   = flag.String("tpm-path", "127.0.0.1:2321", "Create: Path to the TPM device (character device or a Unix socket).")
 )
 var TPMDEVICES = []string{"/dev/tpm0", "/dev/tpmrm0"}
 
@@ -64,31 +63,24 @@ func main() {
 		return
 	}
 
-	pubAny, err := x509.ParsePKIXPublicKey(puBlock.Bytes)
+	var pui tpmhpke.SubjectPublicKeyInfo
+	_, err = asn1.Unmarshal(puBlock.Bytes, &pui)
 	if err != nil {
 		panic(err)
 	}
 
-	ecdsaPub, ok := pubAny.(*ecdsa.PublicKey)
-	if !ok {
-		fmt.Errorf("key is not an ECDSA/EC public key")
-		return
+	kem := hpke.MLKEM768P256()
+	hpkePubKey, err := kem.NewPublicKey(pui.PublicKey.Bytes)
+	if err != nil {
+		log.Fatal(err)
 	}
 
-	ecdhPub, err := ecdsaPub.ECDH()
-	if err != nil {
-		panic(err)
-	}
+	kdf, aead := hpke.HKDFSHA256(), hpke.AES256GCM()
 
-	kem, kdf, aead := hpke.DHKEM(ecdh.P256()), hpke.HKDFSHA256(), hpke.AES256GCM()
-	loadPublicKey, err := kem.NewPublicKey(ecdhPub.Bytes())
-	if err != nil {
-		panic(err)
-	}
 	info := []byte("app-context")
 	msg := []byte("secret payload")
 
-	ciphertext, err := hpke.Seal(loadPublicKey, kdf, aead, info, msg)
+	ciphertext, err := hpke.Seal(hpkePubKey, kdf, aead, info, msg)
 	if err != nil {
 		panic(err)
 	}
@@ -96,28 +88,38 @@ func main() {
 
 	// ***************************************************
 
-	privBYtes, err := os.ReadFile(*privkey)
+	mlBytes, err := os.ReadFile(*mlprivkey)
 	if err != nil {
 		log.Fatalf("Failed to read keyfile: %v", err)
 	}
 
-	kf, err := keyfile.Decode(privBYtes)
+	mlkf, err := keyfile.Decode(mlBytes)
 	if err != nil {
 		log.Fatalf("Failed to decode TPM keyfile: %v", err)
 	}
 
-	plaintext, err := tpmhpke.Open(rwr, kf, kem, kdf, aead, info, ciphertext)
+	dhBytes, err := os.ReadFile(*dhprivkey)
+	if err != nil {
+		log.Fatalf("Failed to read keyfile: %v", err)
+	}
+
+	dkf, err := keyfile.Decode(dhBytes)
+	if err != nil {
+		log.Fatalf("Failed to decode TPM keyfile: %v", err)
+	}
+
+	plaintext, err := tpmhpke.OpenHybrid(rwr, mlkf, dkf, kem, kdf, aead, info, ciphertext)
 	if err != nil {
 		panic(err)
 	}
 
 	fmt.Printf("plaintext: %s\n", string(plaintext))
 
-	// Test with sender, recipient and AAD
+	// // Test with sender, recipient and AAD
 
 	aad := []byte("myaad")
 
-	enc, sender, err := hpke.NewSender(loadPublicKey, kdf, aead, info)
+	enc, sender, err := hpke.NewSender(hpkePubKey, kdf, aead, info)
 	if err != nil {
 		log.Fatalf("error creating sender: %v", err)
 	}
@@ -127,7 +129,7 @@ func main() {
 		log.Fatalf("error sealing with sender: %v", err)
 	}
 
-	rdec, err := tpmhpke.NewRecipient(enc, rwr, kf, kem, kdf, aead, info)
+	rdec, err := tpmhpke.NewRecipientHybrid(enc, rwr, mlkf, dkf, kem, kdf, aead, info)
 	if err != nil {
 		log.Fatalf("error getting recipient: %v", err)
 	}

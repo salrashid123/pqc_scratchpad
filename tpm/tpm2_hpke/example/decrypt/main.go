@@ -2,6 +2,8 @@ package main
 
 import (
 	"crypto"
+	"crypto/ecdh"
+	"crypto/ecdsa"
 	"crypto/hpke"
 	"crypto/x509"
 	"encoding/hex"
@@ -22,8 +24,9 @@ import (
 )
 
 var (
-	privkey = flag.String("privkey", "certs/key.pem", "Private Key")
-	pubkey  = flag.String("pubkey", "certs/public.pem", "Public PEM Key")
+	privkey = flag.String("privkey", "", "Private Key")
+	pubkey  = flag.String("pubkey", "", "Public PEM Key")
+	keytype = flag.String("keytype", "ml768", "kem type ml768 ml1024 p256 p348 p521")
 	tpmPath = flag.String("tpm-path", "127.0.0.1:2321", "Create: Path to the TPM device (character device or a Unix socket).")
 )
 var TPMDEVICES = []string{"/dev/tpm0", "/dev/tpmrm0"}
@@ -68,17 +71,92 @@ func main() {
 		panic(err)
 	}
 
-	encapKey, ok := pubAny.(crypto.Encapsulator)
-	if !ok {
-		fmt.Printf("unsupported public key type %T: not an ML-KEM encapsulator", pubAny)
-		return
+	var kem hpke.KEM
+	var hpkePubKey hpke.PublicKey
+	switch *keytype {
+	case "ml768":
+		kem = hpke.MLKEM768()
+		encapKey, ok := pubAny.(crypto.Encapsulator)
+		if !ok {
+			fmt.Printf("unsupported public key type %T: not an ML-KEM encapsulator", pubAny)
+			return
+		}
+		hpkePubKey, err = hpke.NewMLKEMPublicKey(encapKey)
+		if err != nil {
+			panic(err)
+		}
+	case "ml1024":
+		kem = hpke.MLKEM1024()
+		encapKey, ok := pubAny.(crypto.Encapsulator)
+		if !ok {
+			fmt.Printf("unsupported public key type %T: not an ML-KEM encapsulator", pubAny)
+			return
+		}
+		hpkePubKey, err = hpke.NewMLKEMPublicKey(encapKey)
+		if err != nil {
+			panic(err)
+		}
+
+	case "p256":
+		kem = hpke.DHKEM(ecdh.P256())
+		ecdsaPub, ok := pubAny.(*ecdsa.PublicKey)
+		if !ok {
+			fmt.Errorf("key is not an ECDSA/EC public key")
+			return
+		}
+
+		ecdhPub, err := ecdsaPub.ECDH()
+		if err != nil {
+			panic(err)
+		}
+
+		hpkePubKey, err = kem.NewPublicKey(ecdhPub.Bytes())
+		if err != nil {
+			panic(err)
+		}
+
+	case "p348":
+		kem = hpke.DHKEM(ecdh.P384())
+
+		ecdsaPub, ok := pubAny.(*ecdsa.PublicKey)
+		if !ok {
+			fmt.Errorf("key is not an ECDSA/EC public key")
+			return
+		}
+
+		ecdhPub, err := ecdsaPub.ECDH()
+		if err != nil {
+			panic(err)
+		}
+
+		hpkePubKey, err = kem.NewPublicKey(ecdhPub.Bytes())
+
+		if err != nil {
+			panic(err)
+		}
+	case "p521":
+		kem = hpke.DHKEM(ecdh.P521())
+		ecdsaPub, ok := pubAny.(*ecdsa.PublicKey)
+		if !ok {
+			fmt.Errorf("key is not an ECDSA/EC public key")
+			return
+		}
+
+		ecdhPub, err := ecdsaPub.ECDH()
+		if err != nil {
+			panic(err)
+		}
+
+		hpkePubKey, err = kem.NewPublicKey(ecdhPub.Bytes())
+		if err != nil {
+			panic(err)
+		}
+	default:
+		log.Fatalf("unsupported kem size %s", *keytype)
 	}
 
-	kem, kdf, aead := hpke.MLKEM768(), hpke.HKDFSHA256(), hpke.AES256GCM()
-	hpkePubKey, err := hpke.NewMLKEMPublicKey(encapKey)
-	if err != nil {
-		panic(err)
-	}
+	kdf, aead := hpke.HKDFSHA256(), hpke.AES256GCM()
+
 	info := []byte("app-context")
 	msg := []byte("secret payload")
 
